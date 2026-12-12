@@ -243,10 +243,14 @@ class _LoginFormViewState extends State<LoginFormView> {
                                   children: _savedConnections.map((conn) {
                                     return ElevatedButton(
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.grey[300],
-                                        foregroundColor: Colors.black,
-                                        padding: const EdgeInsets.only(left: 12.0, right: 8.0),
-                                      ),
+										backgroundColor: Theme.of(context).inputDecorationTheme.fillColor 
+										?? Theme.of(context).cardColor,
+										foregroundColor: Theme.of(context).textTheme.bodyLarge?.color,
+										surfaceTintColor: Colors.transparent,
+										elevation: 1,
+										padding: const EdgeInsets.only(left: 12.0, right: 8.0),
+										),
+
                                                             onPressed: () async {
                                                               FlutterSecureStorage storage = const FlutterSecureStorage();
                                                               String savedPwd = '';
