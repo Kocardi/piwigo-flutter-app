@@ -241,60 +241,65 @@ class _LoginFormViewState extends State<LoginFormView> {
                                   spacing: 8.0,
                                   runSpacing: 8.0,
                                   children: _savedConnections.map((conn) {
-                                    return ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-										backgroundColor: Theme.of(context).inputDecorationTheme.fillColor 
-										?? Theme.of(context).cardColor,
-										foregroundColor: Theme.of(context).textTheme.bodyLarge?.color,
-										surfaceTintColor: Colors.transparent,
-										elevation: 1,
-										padding: const EdgeInsets.only(left: 12.0, right: 8.0),
-										),
+                                                                      children: _savedConnections.map((conn) {
+                                    return Material(
+                                      color: Theme.of(context).inputDecorationTheme.fillColor,
+                                      borderRadius: BorderRadius.circular(10.0),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(10.0),
+                                        onTap: () async {
+                                          FlutterSecureStorage storage = const FlutterSecureStorage();
+                                          String savedPwd = '';
 
-                                                            onPressed: () async {
-                                                              FlutterSecureStorage storage = const FlutterSecureStorage();
-                                                              String savedPwd = '';
+                                          if (conn['pwdKey'] != null) {
+                                            savedPwd = await storage.read(key: conn['pwdKey']) ?? '';
+                                          }
 
-                                                              if (conn['pwdKey'] != null) {
-                                                                savedPwd = await storage.read(key: conn['pwdKey']) ?? '';
-                                                              }
+                                          setState(() {
+                                            _isSecured = conn['isSecured'] ?? true;
+                                            _url = conn['url'] ?? '';
+                                            _urlController.text = _url;
 
-                                                              setState(() {
-                                                                _isSecured = conn['isSecured'] ?? true;
-                                                                _url = conn['url'] ?? '';
-                                                                _urlController.text = _url;
+                                            _connectionName = conn['name'] ?? '';
+                                            _connectionNameController.text = _connectionName;
 
-                                                                _connectionName = conn['name'] ?? '';
-                                                                _connectionNameController.text = _connectionName;
+                                            _username = conn['username'] ?? '';
+                                            _usernameController.text = _username;
 
-                                                                _username = conn['username'] ?? '';
-                                                                _usernameController.text = _username;
+                                            _password = savedPwd;
+                                            _passwordController.text = _password;
 
-                                                                _password = savedPwd;
-                                                                _passwordController.text = _password;
-
-                                                                _idError = false;
-                                                                _urlError = !_urlValidator(_url);
-                                                              });
-                                                            },
-
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.shortcut, size: 18),
-                                          const SizedBox(width: 6.0),
-                                          Text(conn['name'] ?? ''),
-                                          const SizedBox(width: 8.0),
-                                                                  GestureDetector(
-                                                                    onTap: () => _deleteConnection(conn),
-                                                                    child: const Icon(
-                                                                      Icons.close,
-                                                                      color: Colors.orange,
-                                                                      size: 18,
-                                                                    ),
-                                                                  ),
-
-                                        ],
+                                            _idError = false;
+                                            _urlError = !_urlValidator(_url);
+                                          });
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(left: 12.0, right: 8.0, top: 8.0, bottom: 8.0),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.shortcut,
+                                                size: 18,
+                                                color: Theme.of(context).iconTheme.color,
+                                              ),
+                                              const SizedBox(width: 6.0),
+                                              Text(
+                                                conn['name'] ?? '',
+                                                style: Theme.of(context).textTheme.bodyMedium,
+                                              ),
+                                              const SizedBox(width: 8.0),
+                                              GestureDetector(
+                                                onTap: () => _deleteConnection(conn),
+                                                child: const Icon(
+                                                  Icons.close,
+                                                  color: Colors.orange,
+                                                  size: 18,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     );
                                   }).toList(),
