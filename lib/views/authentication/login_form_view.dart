@@ -241,7 +241,6 @@ class _LoginFormViewState extends State<LoginFormView> {
                                   spacing: 8.0,
                                   runSpacing: 8.0,
                                   children: _savedConnections.map((conn) {
-                                                                      children: _savedConnections.map((conn) {
                                     return Material(
                                       color: Theme.of(context).inputDecorationTheme.fillColor,
                                       borderRadius: BorderRadius.circular(10.0),
