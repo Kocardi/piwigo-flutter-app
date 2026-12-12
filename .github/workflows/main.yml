@@ -1,0 +1,39 @@
+name: Build APK Piwigo NG
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Télécharger les dépendances
+        run: flutter pub get
+
+      - name: Générer les traductions (si nécessaire)
+        run: flutter gen-l10n || true
+
+      - name: Compiler l'APK
+        run: flutter build apk --release
+
+      - name: Rendre l'APK téléchargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: piwigo-ng-raccourcis
+          path: build/app/outputs/flutter-apk/app-release.apk
