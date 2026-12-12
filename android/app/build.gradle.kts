@@ -51,15 +51,12 @@ android {
     }
 
     buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("release")
+        getByName("release") {
+            // Utilise la signature debug locale pour votre installation personnelle
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
-    dependenciesInfo {
-        includeInApk = false
-        includeInBundle = false
-    }
 }
 
 kotlin {

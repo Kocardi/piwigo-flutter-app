@@ -11,6 +11,7 @@ import 'package:piwigo_ng/utils/localizations.dart';
 import 'package:piwigo_ng/views/authentication/login_settings_page.dart';
 import 'package:rounded_loading_button/rounded_loading_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
 import '../../components/fields/app_field.dart';
 import '../album/root_album_page.dart';
@@ -31,6 +32,10 @@ class _LoginFormViewState extends State<LoginFormView> {
   final TextEditingController _urlController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _connectionNameController = TextEditingController();
+    String _connectionName = '';
+      List<Map<String, dynamic>> _savedConnections = [];
+
   final GlobalKey _urlKey = GlobalKey();
   final RoundedLoadingButtonController _btnController = RoundedLoadingButtonController();
 
@@ -52,12 +57,21 @@ class _LoginFormViewState extends State<LoginFormView> {
   Future<void> _initFields() async {
     FlutterSecureStorage storage = const FlutterSecureStorage();
     SharedPreferences prefs = await SharedPreferences.getInstance();
+        String? savedJson = prefs.getString('SAVED_CONNECTIONS');
+        if (savedJson != null) {
+          setState(() {
+            _savedConnections = List<Map<String, dynamic>>.from(jsonDecode(savedJson));
+          });
+        }
+
     String? url = prefs.getString(Preferences.serverUrlKey);
     if (url == null || url.isEmpty) return;
     List<String> urlFields = url.split('://');
     _isSecured = urlFields.first == 'https';
     _url = urlFields.last.substring(0, urlFields.last.lastIndexOf('/'));
     _urlController.text = _url;
+        _connectionName = prefs.getString('CONNECTION_NAME_KEY') ?? '';
+        _connectionNameController.text = _connectionName;
     if (Preferences.getRememberCredentials) {
       _username = await storage.read(key: Preferences.usernameKey) ?? '';
       _password = await storage.read(key: Preferences.passwordKey) ?? '';
@@ -119,16 +133,50 @@ class _LoginFormViewState extends State<LoginFormView> {
     });
   }
 
-  Future<void> _onLoginSuccess(ApiResponse result) async {
-    _btnController.success();
-    await Future.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
-    debugPrint("is admin: ${appPreferences.getBool('IS_USER_ADMIN')}");
-    Navigator.of(context).pushReplacementNamed(
-      RootAlbumPage.routeName,
-      arguments: {'isAdmin': appPreferences.getBool('IS_USER_ADMIN')},
-    );
-  }
+   Future<void> _onLoginSuccess(ApiResponse result) async {
+     _btnController.success();
+     await Future.delayed(const Duration(milliseconds: 300));
+     if (!mounted) return;
+
+     SharedPreferences prefs = await SharedPreferences.getInstance();
+     FlutterSecureStorage storage = const FlutterSecureStorage();
+
+     await prefs.setString('CONNECTION_NAME_KEY', _connectionName);
+
+     // Si aucun nom n'est saisi, on affiche "identifiant @ url" pour les différencier
+     String finalName = _connectionNameController.text.trim().isNotEmpty
+         ? _connectionNameController.text.trim()
+         : (_username.isNotEmpty ? '$_username @ $_url' : _url);
+
+     // Clé unique pour stocker le mot de passe de CE compte précis dans le stockage sécurisé
+     String securePwdKey = 'PWD_${_isSecured ? 'https' : 'http'}_${_url}_$_username';
+     if (Preferences.getRememberCredentials && _password.isNotEmpty) {
+       await storage.write(key: securePwdKey, value: _password);
+     }
+
+     // Supprime l'ancienne entrée UNIQUEMENT si c'est la même URL ET le même identifiant
+     _savedConnections.removeWhere((item) =>
+         item['url'] == _url &&
+         item['isSecured'] == _isSecured &&
+         item['username'] == _username);
+
+     // Ajoute la connexion en tête de liste
+     _savedConnections.insert(0, {
+       'name': finalName,
+       'url': _url,
+       'isSecured': _isSecured,
+       'username': _username,
+       'pwdKey': securePwdKey,
+     });
+
+     await prefs.setString('SAVED_CONNECTIONS', jsonEncode(_savedConnections));
+
+     Navigator.of(context).pushReplacementNamed(
+       RootAlbumPage.routeName,
+       arguments: {'isAdmin': appPreferences.getBool('IS_USER_ADMIN')},
+     );
+   }
+
 
   void _onLogin() async {
     // if (_urlError) return;
@@ -158,6 +206,26 @@ class _LoginFormViewState extends State<LoginFormView> {
     await Future.delayed(const Duration(seconds: 1));
     _btnController.reset();
   }
+    Future<void> _deleteConnection(Map<String, dynamic> conn) async {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      FlutterSecureStorage storage = const FlutterSecureStorage();
+
+      // Supprime le mot de passe associé du stockage sécurisé
+      if (conn['pwdKey'] != null) {
+        await storage.delete(key: conn['pwdKey']);
+      }
+
+      setState(() {
+        _savedConnections.removeWhere(
+          (item) =>
+              item['url'] == conn['url'] &&
+              item['isSecured'] == conn['isSecured'] &&
+              item['username'] == conn['username'],
+        );
+      });
+      await prefs.setString('SAVED_CONNECTIONS', jsonEncode(_savedConnections));
+    }
+
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +233,71 @@ class _LoginFormViewState extends State<LoginFormView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+                            // --- DÉBUT DE L'AJOUT : Boutons dynamiques avec croix de suppression ---
+                            if (_savedConnections.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16.0),
+                                child: Wrap(
+                                  spacing: 8.0,
+                                  runSpacing: 8.0,
+                                  children: _savedConnections.map((conn) {
+                                    return ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.grey[300],
+                                        foregroundColor: Colors.black,
+                                        padding: const EdgeInsets.only(left: 12.0, right: 8.0),
+                                      ),
+                                                            onPressed: () async {
+                                                              FlutterSecureStorage storage = const FlutterSecureStorage();
+                                                              String savedPwd = '';
+
+                                                              if (conn['pwdKey'] != null) {
+                                                                savedPwd = await storage.read(key: conn['pwdKey']) ?? '';
+                                                              }
+
+                                                              setState(() {
+                                                                _isSecured = conn['isSecured'] ?? true;
+                                                                _url = conn['url'] ?? '';
+                                                                _urlController.text = _url;
+
+                                                                _connectionName = conn['name'] ?? '';
+                                                                _connectionNameController.text = _connectionName;
+
+                                                                _username = conn['username'] ?? '';
+                                                                _usernameController.text = _username;
+
+                                                                _password = savedPwd;
+                                                                _passwordController.text = _password;
+
+                                                                _idError = false;
+                                                                _urlError = !_urlValidator(_url);
+                                                              });
+                                                            },
+
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.shortcut, size: 18),
+                                          const SizedBox(width: 6.0),
+                                          Text(conn['name'] ?? ''),
+                                          const SizedBox(width: 8.0),
+                                                                  GestureDetector(
+                                                                    onTap: () => _deleteConnection(conn),
+                                                                    child: const Icon(
+                                                                      Icons.close,
+                                                                      color: Colors.orange,
+                                                                      size: 18,
+                                                                    ),
+                                                                  ),
+
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            // --- FIN DE L'AJOUT ---
+
           AppField(
             key: _urlKey,
             margin: const EdgeInsets.symmetric(vertical: 4.0),
@@ -185,6 +318,27 @@ class _LoginFormViewState extends State<LoginFormView> {
             hint: 'example.piwigo.com',
             error: _urlError,
           ),
+                    // --- Champ URL existant au-dessus ---
+
+
+                      // ... tes paramètres existants pour l'URL ...
+
+
+                    // --- NOUVEAU CHAMP : Nom de la connexion ---
+                    AppField(
+                      margin: const EdgeInsets.symmetric(vertical: 8.0),
+                      controller: _connectionNameController,
+                      hint: 'ex: Serveur1, Serveur2...',
+                      prefix: const Icon(Icons.label),
+                      onChanged: (value) {
+                        setState(() {
+                          _connectionName = value;
+                        });
+                      },
+                    ),
+
+                    // --- Champ Identifiant existant en dessous ---
+
           AppField(
             margin: const EdgeInsets.symmetric(vertical: 4.0),
             padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 8.0),

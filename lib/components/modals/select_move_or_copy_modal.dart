@@ -211,16 +211,23 @@ class _ExpansionAlbumTileState extends State<ExpansionAlbumTile> {
                           left: 30.0 * (widget.index - 1)))
                 ],
                 if (widget.album.children.isNotEmpty && !widget.isParent) ...[
-                  GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() {
-                            _expanded = !_expanded;
-                          }),
-                      child: AnimatedRotation(
-                        turns: _expanded ? 0.25 : 0, //Rotate by 90°,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(Icons.chevron_right),
-                      )),
+                                    GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => setState(() {
+                                              _expanded = !_expanded;
+                                            }),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6.0), // Agrandit la zone cliquable
+                                          child: AnimatedRotation(
+                                            turns: _expanded ? 0.25 : 0, //Rotate by 90°,
+                                            duration: const Duration(milliseconds: 200),
+                                            child: const Icon(
+                                              Icons.chevron_right,
+                                              size: 30.0, // <-- Taille du chevron (24.0 par défaut)
+                                            ),
+                                          ),
+                                        )),
+
                 ],
                 Expanded(
                     child: Text(
